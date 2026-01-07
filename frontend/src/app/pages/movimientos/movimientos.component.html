@@ -1,0 +1,179 @@
+<section class="kardex-shell">
+  <div class="kardex-hero glass-panel">
+    <div class="hero-copy">
+      <p class="hero-kicker text-uppercase">Movimientos</p>
+      <h1 class="hero-title">Kardex de inventario</h1>
+      <p class="hero-lede">Monitorea entradas, salidas y ventas en un panel alineado con el resto de SICOIL.</p>
+      <div class="hero-metrics">
+        <div class="metric-chip">
+          <span>En esta vista</span>
+          <strong>{{ movimientos.length }}</strong>
+        </div>
+        <div class="metric-chip">
+          <span>Total filtrados</span>
+          <strong>{{ totalElementos }}</strong>
+        </div>
+        <div class="metric-chip">
+          <span>Filtro activo</span>
+          <strong>{{ filtroTipo || 'Todos los tipos' }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <form class="kardex-filters" novalidate (ngSubmit)="aplicarFiltros()">
+      <div class="filter-grid">
+        <div class="filter-control">
+          <label class="form-label" for="filtro-nombre-producto">Producto</label>
+          <input
+            type="text"
+            id="filtro-nombre-producto"
+            class="form-control"
+            placeholder="Nombre o referencia"
+            [(ngModel)]="filtroNombreProducto"
+            name="filtroNombreProducto"
+          />
+        </div>
+        <div class="filter-control">
+          <label class="form-label" for="filtro-tipo">Tipo</label>
+          <select id="filtro-tipo" class="form-select" [(ngModel)]="filtroTipo" name="filtroTipo">
+            <option value="">Todos</option>
+            <option value="ENTRADA">Entrada</option>
+            <option value="SALIDA">Salida</option>
+            <option value="VENTA">Venta</option>
+          </select>
+        </div>
+        <div class="filter-control">
+          <label class="form-label" for="filtro-desde">Desde</label>
+          <input
+            id="filtro-desde"
+            type="date"
+            class="form-control"
+            [(ngModel)]="filtroDesde"
+            name="filtroDesde"
+          />
+        </div>
+        <div class="filter-control">
+          <label class="form-label" for="filtro-hasta">Hasta</label>
+          <input id="filtro-hasta" type="date" class="form-control" [(ngModel)]="filtroHasta" name="filtroHasta" />
+        </div>
+      </div>
+      <div class="filter-actions">
+        <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-2">
+          <i class="bi bi-search"></i>
+          <span>Buscar</span>
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-light d-inline-flex align-items-center gap-2"
+          (click)="limpiarFiltros()"
+        >
+          <i class="bi bi-arrow-counterclockwise"></i>
+          <span>Reiniciar</span>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="status-banner status-banner--info" *ngIf="estado === 'cargando'">
+    <div class="spinner-border spinner-border-sm" role="status"></div>
+    <span>Cargando movimientos...</span>
+  </div>
+
+  <div class="status-banner status-banner--error" *ngIf="estado === 'error'">
+    <i class="bi bi-wifi-off"></i>
+    <div>
+      <strong>Ups...</strong>
+      <p class="mb-0">No pudimos cargar los movimientos del kardex. Intenta nuevamente.</p>
+    </div>
+  </div>
+
+  <div class="status-banner status-banner--muted" *ngIf="estado === 'listo' && !hayMovimientos">
+    <i class="bi bi-inboxes"></i>
+    <span>No encontramos movimientos con los filtros aplicados.</span>
+  </div>
+
+  <div class="surface-panel table-panel" *ngIf="estado === 'listo' && hayMovimientos">
+    <div
+      class="table-responsive kardex-table__wrapper"
+      (scroll)="onTablaScroll($event)"
+      [class.kardex-table__wrapper--scrolled]="tablaScrollActiva"
+    >
+      <table class="table kardex-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th>Tipo</th>
+            <th class="text-end">Cantidad</th>
+            <th>Usuario</th>
+            <th>Comentario</th>
+            <th class="text-end">Fecha</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let movimiento of movimientos">
+            <td>
+              <div class="movement-product">
+                <p class="movement-product__name">{{ movimiento.productoNombre }}</p>
+              </div>
+            </td>
+            <td>
+              <span class="movement-chip" [ngClass]="movimientoChipClase(movimiento.tipo)">
+                {{ movimiento.tipo }}
+              </span>
+            </td>
+            <td class="text-end">
+              <span class="movement-qty" [ngClass]="movimientoCantidadClase(movimiento.tipo)">
+                {{ cantidadPrefijo(movimiento.tipo) }}{{ movimiento.cantidad }}
+              </span>
+            </td>
+            <td>
+              <div class="movement-user">
+                <p class="movement-user__name">{{ movimiento.usuarioNombre }}</p>
+              </div>
+            </td>
+            <td>
+              <p class="movement-comment">
+                {{ movimiento.comentario || '—' }}
+              </p>
+            </td>
+            <td class="text-end">
+              <div class="movement-date">
+                <span>{{ movimiento.fechaRegistro | date:'dd/MM/yyyy' }}</span>
+                <small class="text-muted">{{ movimiento.fechaRegistro | date:'shortTime' }}</small>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <nav
+    class="kardex-pagination"
+    *ngIf="estado === 'listo' && mostrarPaginador"
+    aria-label="Paginación de movimientos"
+  >
+    <ul class="pagination pagination-sm mb-0">
+      <li class="page-item" [class.disabled]="paginaActual === 0">
+        <button class="page-link" type="button" (click)="cambiarPagina(paginaActual - 1)" [disabled]="paginaActual === 0">
+          Anterior
+        </button>
+      </li>
+      <li class="page-item" *ngFor="let pagina of paginas" [class.active]="pagina === paginaActual">
+        <button class="page-link" type="button" (click)="cambiarPagina(pagina)">
+          {{ pagina + 1 }}
+        </button>
+      </li>
+      <li class="page-item" [class.disabled]="paginaActual === totalPaginas - 1">
+        <button
+          class="page-link"
+          type="button"
+          (click)="cambiarPagina(paginaActual + 1)"
+          [disabled]="paginaActual === totalPaginas - 1"
+        >
+          Siguiente
+        </button>
+      </li>
+    </ul>
+  </nav>
+</section>
